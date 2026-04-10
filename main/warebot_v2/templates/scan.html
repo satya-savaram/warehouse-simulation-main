@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WAREBOT | Advanced Industrial Intelligence</title>
+
+<style>
+  /* ----- GLOBAL & LAYOUT ----- */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: #F4F7FB; 
+    font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1.5rem;
+    color: #1E293B;
+    overflow-x: hidden;
+    background-image: linear-gradient(#E2E8F0 1px, transparent 1px),
+                      linear-gradient(90deg, #E2E8F0 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ----- MAIN INTERFACE CONTAINER ----- */
+  .main {
+    width: 100%;
+    max-width: 550px;
+    z-index: 5;
+    margin-right: auto; /* Push left to leave space for the robot on the right */
+    position: relative;
+  }
+
+  @media (max-width: 1100px) {
+    .main {
+      margin-right: auto;
+      margin-left: auto;
+    }
+    .advanced-robot-viewport {
+      display: none; /* Hide robot on very small screens to avoid overlap */
+    }
+  }
+
+  /* ----- ENTERPRISE HEADER ----- */
+  .header {
+    width: 100%;
+    max-width: 1100px;
+    margin-bottom: 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 3px solid #0F172A;
+    padding-bottom: 1rem;
+    z-index: 5;
+    background: rgba(244, 247, 251, 0.9);
+    backdrop-filter: blur(4px);
+  }
+
+  .logo {
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: #0F172A;
+    text-transform: uppercase;
+  }
+
+  .logo span { color: #2563EB; }
+
+  .status-text {
+    font-size: 0.75rem;
+    font-weight: 800;
+    background: #DCFCE7;
+    color: #166534;
+    padding: 6px 14px;
+    border: 2px solid #0F172A;
+    text-transform: uppercase;
+    box-shadow: 3px 3px 0px #0F172A;
+  }
+
+  /* ----- INDUSTRIAL SCAN CARD ----- */
+  .scan-card {
+    background: #FFFFFF;
+    border: 3px solid #0F172A;
+    padding: 2.2rem;
+    box-shadow: 12px 12px 0px #94A3B8;
+  }
+
+  .card-title {
+    font-size: 1.1rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    background: #0F172A;
+    color: #FFF;
+    display: inline-block;
+    padding: 6px 14px;
+    box-shadow: 4px 4px 0px #2563EB;
+  }
+
+  /* ----- FORM & UI ELEMENTS ----- */
+  .upload-zone {
+    background: #F8FAFC;
+    border: 2px dashed #475569;
+    padding: 2.2rem;
+    text-align: center;
+    margin-bottom: 1.2rem;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .upload-zone:hover { background: #F1F5F9; }
+
+  .upload-zone div {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: #1E293B;
+    letter-spacing: 0.5px;
+  }
+
+  .upload-zone input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    cursor: pointer;
+  }
+
+  input#barcode-input {
+    width: 100%;
+    border: 2px solid #0F172A;
+    padding: 1.1rem;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 1.2rem;
+    background: #FFF;
+    font-family: monospace;
+  }
+
+  button {
+    background: #2563EB;
+    color: #FFF;
+    border: 2px solid #0F172A;
+    padding: 1.1rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    width: 100%;
+    cursor: pointer;
+    box-shadow: 5px 5px 0px #0F172A;
+    transition: transform 0.1s, box-shadow 0.1s;
+    letter-spacing: 1px;
+  }
+
+  button:active {
+    transform: translate(3px, 3px);
+    box-shadow: 2px 2px 0px #0F172A;
+  }
+
+  #btn-start { background: #10B981; margin-top: 1.2rem; }
+  #btn-start:hover { background: #059669; }
+
+  /* ----- RESULTS TABLES ----- */
+  #result-card {
+    margin-top: 1.5rem;
+    border-top: 3px solid #0F172A;
+    padding-top: 1.5rem;
+  }
+
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #E2E8F0;
+  }
+
+  .result-label { font-size: 0.75rem; font-weight: 900; color: #64748B; text-transform: uppercase; }
+  .result-value { font-family: monospace; font-weight: 700; color: #0F172A; }
+
+  #preview-img {
+    width: 100%;
+    max-height: 150px;
+    object-fit: contain;
+    border: 2px solid #0F172A;
+    margin-bottom: 1rem;
+  }
+
+  #scanning-state {
+    font-weight: 900;
+    color: #2563EB;
+    margin-bottom: 1.2rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+  }
+
+
+  /* ========================================================= */
+  /* ----- FIXED ROBOT ALIGNMENT & DESIGN ----- */
+  /* ========================================================= */
+  .advanced-robot-viewport {
+    position: fixed;
+    bottom: 50px;
+    right: 80px;
+    width: 300px;
+    height: 300px;
+    z-index: 1;
+    perspective: 1000px;
+  }
+
+  /* Movement container to keep wheels and body synchronized */
+  .robot-assembly {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    animation: robot-float 3s infinite ease-in-out;
+  }
+
+  .robo-shadow {
+    position: absolute;
+    bottom: -10px;
+    left: 25px;
+    width: 250px;
+    height: 40px;
+    background: rgba(15, 23, 42, 0.15);
+    border-radius: 50%;
+    filter: blur(10px);
+  }
+
+  /* Robot Chassis / Main Body */
+  .chassis {
+    position: absolute;
+    bottom: 50px; /* Space for wheels below */
+    left: 25px;
+    width: 250px;
+    height: 120px;
+    background: linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 100%);
+    border: 3.5px solid #0F172A;
+    border-radius: 18px;
+    box-shadow: inset -5px -5px 15px rgba(148, 163, 184, 0.3);
+    z-index: 2;
+  }
+
+  /* Digital LCD Panel */
+  .digital-screen {
+    position: absolute;
+    left: 15px;
+    top: 25px;
+    width: 90px;
+    height: 65px;
+    background: #020617;
+    border: 2px solid #475569;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 0 15px rgba(37, 99, 235, 0.4);
+  }
+
+  .screen-glow {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, #1E3A8A 0%, #2563EB 100%);
+    opacity: 0.8;
+    animation: screen-pulse 3s infinite ease-in-out;
+  }
+
+  .screen-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    color: #67E8F9;
+    font-family: monospace;
+    font-size: 0.7rem;
+    font-weight: bold;
+    text-shadow: 0 0 5px #67E8F9;
+  }
+
+  /* LED Status lights */
+  .led {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border: 1px solid #0F172A;
+    border-radius: 50%;
+  }
+  .led-blue { top: 15px; left: 130px; background: #38BDF8; box-shadow: 0 0 10px #38BDF8; animation: blink 1.5s infinite; }
+  .led-green { top: 15px; left: 145px; background: #4ADE80; box-shadow: 0 0 10px #4ADE80; animation: blink 2s infinite 0.5s; }
+
+  /* Forklift Mechanism - Aligned to front */
+  .forklift-mechanism {
+    position: absolute;
+    bottom: -10px;
+    left: -35px;
+    width: 60px;
+    height: 100px;
+    animation: forklift-lift 5s infinite ease-in-out;
+  }
+
+  .mast {
+    position: absolute;
+    left: 40px;
+    bottom: 10px;
+    width: 10px;
+    height: 80px;
+    background: #475569;
+    border: 2.5px solid #0F172A;
+  }
+
+  .fork-blade {
+    position: absolute;
+    left: -15px;
+    bottom: 20px;
+    width: 65px;
+    height: 8px;
+    background: #94A3B8;
+    border: 2.5px solid #0F172A;
+    border-radius: 0 4px 4px 0;
+  }
+
+  .fork-blade-2 { bottom: 35px; left: -20px; }
+
+  /* Robotic Arm */
+  .arm-system {
+    position: absolute;
+    top: -10px;
+    right: 40px;
+    width: 100px;
+    height: 100px;
+  }
+
+  .arm-turret {
+    position: absolute;
+    bottom: 0;
+    left: 30px;
+    width: 45px;
+    height: 20px;
+    background: #1E293B;
+    border: 2.5px solid #0F172A;
+    border-radius: 10px 10px 0 0;
+  }
+
+  .arm-segment-1 {
+    position: absolute;
+    bottom: 15px;
+    left: 45px;
+    width: 14px;
+    height: 80px;
+    background: #64748B;
+    border: 2.5px solid #0F172A;
+    border-radius: 8px;
+    transform-origin: bottom center;
+    transform: rotate(25deg);
+    animation: arm-swing-1 6s infinite ease-in-out;
+  }
+
+  .claw {
+    position: absolute;
+    top: -12px;
+    width: 7px;
+    height: 18px;
+    background: #F59E0B;
+    border: 2px solid #0F172A;
+    border-radius: 3px;
+  }
+  .claw-left { left: -5px; transform: rotate(-20deg); }
+  .claw-right { right: -5px; transform: rotate(20deg); }
+
+  /* WHEEL ALIGNMENT - FIXED TO THE CHASSIS BASE */
+  .wheel {
+    position: absolute;
+    bottom: 15px; /* Aligned relative to movement container */
+    width: 65px;
+    height: 65px;
+    background: #0F172A;
+    border: 5px solid #475569;
+    border-radius: 50%;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    z-index: 1;
+  }
+
+  .wheel-tread {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background-image: repeating-conic-gradient(from 0deg, #1E293B 0deg 30deg, #475569 30deg 60deg);
+    animation: rotate-wheel 1s linear infinite;
+  }
+
+  .wheel-front { left: 45px; }
+  .wheel-rear { left: 185px; }
+
+  /* ANIMATIONS */
+  @keyframes rotate-wheel { to { transform: rotate(360deg); } }
+  @keyframes robot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @keyframes screen-pulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @keyframes arm-swing-1 { 0%, 100% { transform: rotate(30deg); } 50% { transform: rotate(-5deg); } }
+  @keyframes forklift-lift { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-25px); } }
+
+</style>
+</head>
+<body>
+
+<div class="advanced-robot-viewport">
+  <div class="robo-shadow"></div>
+  <div class="robot-assembly">
+    <div class="chassis">
+      <div class="digital-screen">
+        <div class="screen-glow"></div>
+        <div class="screen-content">
+          <div>ONLINE</div>
+          <div style="font-size: 0.5rem; color: #FFF; margin-top: 2px;">UNIT: WB-01</div>
+        </div>
+      </div>
+      <div class="led led-blue"></div>
+      <div class="led led-green"></div>
+
+      <div class="forklift-mechanism">
+        <div class="mast"></div>
+        <div class="fork-blade fork-blade-2"></div>
+        <div class="fork-blade"></div>
+      </div>
+
+      <div class="arm-system">
+        <div class="arm-turret"></div>
+        <div class="arm-segment-1">
+          <div style="position:absolute; top:-5px; left:-5px; width:20px; height:10px; background:#1E293B; border:2px solid #0F172A; border-radius:4px;">
+            <div class="claw claw-left"></div>
+            <div class="claw claw-right"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="wheel wheel-front"><div class="wheel-tread"></div></div>
+    <div class="wheel wheel-rear"><div class="wheel-tread"></div></div>
+  </div>
+</div>
+
+<div class="header">
+  <div>
+    <div class="logo">WARE<span>BOT</span></div>
+    <p style="font-size: 0.65rem; font-weight: 800; color: #64748B; letter-spacing: 0.5px;">WAREHOUSE INDUSTRIAL TERMINAL</p>
+  </div>
+  <div class="status-text">SYSTEM ONLINE</div>
+</div>
+
+<div class="main">
+  <div class="scan-card">
+    <div class="card-title">Scanning Terminal</div>
+
+    <div class="upload-zone">
+      <input type="file" id="barcode-file" accept="image/*" onchange="handleFile(event)">
+      <div>SCAN PACKAGING BARCODE</div>
+    </div>
+
+    <div id="preview-wrap" style="display:none;">
+      <img id="preview-img" alt="Captured SKU preview">
+    </div>
+
+    <div id="scanning-state" style="display:none;">[ CONNECTING_TO_ROBOT_SENSORS... ]</div>
+
+    <input id="barcode-input" placeholder="MANUAL_ENTRY_SKU_ID">
+    <button onclick="doLookup()">Verify Inventory</button>
+
+    <div id="error-box" style="color:red; font-weight:800; margin-top:15px; font-size: 0.85rem;"></div>
+
+    <div id="result-card" style="display:none;">
+      <h2 id="res-name" style="margin-bottom:15px; text-transform:uppercase; font-size: 1.3rem;"></h2>
+      <div class="result-grid">
+        <div class="result-row"><span class="result-label">SKU_ID</span><span class="result-value" id="res-id"></span></div>
+        <div class="result-row"><span class="result-label">ZONE_BLOCK</span><span class="result-value" id="res-block"></span></div>
+        <div class="result-row"><span class="result-label">SHELF_POSITION</span><span class="result-value" id="res-rowshelf"></span></div>
+        <div class="result-row"><span class="result-label">STOCK_ON_HAND</span><span class="result-value" id="res-qty"></span></div>
+      </div>
+    </div>
+
+    <div id="route-preview" style="display:none; background:#F8FAFC; padding:15px; border:2px solid #0F172A; margin-top:15px;">
+        <p style="font-size:0.75rem; font-weight:900; letter-spacing: 0.5px; border-bottom: 1px solid #0F172A; padding-bottom: 5px; margin-bottom: 10px;">OPTIMIZED_NAVIGATION_STEPS:</p>
+        <div id="route-steps"></div>
+    </div>
+
+    <button id="btn-start" style="display:none;" onclick="goToSimulation()">
+      START MISSION
+    </button>
+  </div>
+</div>
+
+<script>
+/* LOGIC PRESERVED AS PER REQUEST */
+let currentData = null;
+
+function handleFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('preview-img').src = e.target.result;
+    document.getElementById('preview-wrap').style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+
+  setScanning(true);
+
+  const form = new FormData();
+  form.append('file', file);
+
+  fetch('/api/scan-image', { method: 'POST', body: form })
+    .then(r => r.json())
+    .then(d => {
+      setScanning(false);
+      if (d.success && d.product_id) {
+        document.getElementById('barcode-input').value = d.product_id;
+        doLookup();
+      } else {
+        showError("SCAN_FAILED: NO DATA");
+      }
+    })
+    .catch(err => {
+      setScanning(false);
+      showError(err.message);
+    });
+}
+
+async function doLookup() {
+  const val = document.getElementById('barcode-input').value.trim();
+  if (!val) return showError("INPUT_REQUIRED");
+
+  hideError();
+  setScanning(true);
+
+  try {
+    const res = await fetch('/api/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ barcode: val })
+    });
+
+    const data = await res.json();
+    setScanning(false);
+
+    if (data.success && data.product) {
+      currentData = data;
+      showResult(data);
+    } else {
+      showError("DATABASE_MISSING_ID");
+    }
+  } catch (err) {
+    setScanning(false);
+    showError("LINK_FAILURE: " + err.message);
+  }
+}
+
+function showResult(data) {
+  const p = data.product || {};
+  document.getElementById('res-id').textContent = p.product_id || '—';
+  document.getElementById('res-name').textContent = p.product_name || 'SKU_UNKNOWN';
+  document.getElementById('res-qty').textContent = p.quantity !== undefined ? p.quantity : '0';
+  document.getElementById('res-block').textContent = p.block || 'A1';
+  document.getElementById('res-rowshelf').textContent = (p.row || '?') + ' / ' + (p.shelf || '?');
+
+  document.getElementById('result-card').style.display = 'block';
+  document.getElementById('btn-start').style.display = 'block';
+
+  const steps = document.getElementById('route-steps');
+  steps.innerHTML = '';
+  if (data.route && Array.isArray(data.route)) {
+    data.route.forEach((step, i) => {
+      const div = document.createElement('div');
+      div.style.fontSize = '0.8rem';
+      div.style.fontFamily = 'monospace';
+      div.style.fontWeight = '700';
+      div.style.marginBottom = '5px';
+      div.textContent = `[${i+1}] ${step.label || 'PROCEED_TO_LOC'}`;
+      steps.appendChild(div);
+    });
+  }
+  document.getElementById('route-preview').style.display = 'block';
+}
+
+function goToSimulation() {
+  if (!currentData) return;
+  sessionStorage.setItem('warebot_data', JSON.stringify(currentData));
+  window.location.href = '/simulation';
+}
+
+function setScanning(on) { document.getElementById('scanning-state').style.display = on ? 'block' : 'none'; }
+function showError(msg) { document.getElementById('error-box').textContent = msg; }
+function hideError() { document.getElementById('error-box').textContent = ''; }
+</script>
+
+</body>
+</html>

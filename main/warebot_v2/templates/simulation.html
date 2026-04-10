@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAREBOT — Simulation</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Space+Mono:wght@400;700&family=Josefin+Sans:wght@100;300;400;700&display=swap');
+:root{
+  --black:#000;--white:#fff;--grey1:#111;--grey2:#1a1a1a;--grey3:#333;
+  --grey4:#555;--grey5:#888;--grey6:#bbb;--off:#f0f0f0;
+  --cyan:#00e5ff;--green:#00e676;--yellow:#ffea00;--red:#ff1744;--orange:#ff9100;
+  --gold:#ffd700;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;cursor:crosshair;}
+body.obstacle-mode{cursor:cell !important;}
+body.obstacle-mode #c{cursor:cell;}
+#c{position:fixed;inset:0;z-index:0;}
+body::after{content:'';position:fixed;inset:0;z-index:2;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.012) 2px,rgba(255,255,255,0.012) 4px);
+  pointer-events:none;}
+
+.hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:grid;grid-template-rows:auto 1fr auto;}
+
+.hud-top{
+  display:flex;align-items:stretch;border-bottom:1px solid rgba(255,255,255,0.1);
+  background:rgba(0,0,0,0.92);backdrop-filter:blur(12px);pointer-events:all;
+}
+.logo-block{padding:12px 20px;border-right:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;justify-content:center;cursor:pointer;}
+.logo-block:hover{background:rgba(255,255,255,0.03);}
+.logo-main{font-family:'Black Han Sans',sans-serif;font-size:1.3rem;letter-spacing:8px;color:#fff;line-height:1;}
+.logo-sub{font-family:'Josefin Sans';font-size:0.48rem;letter-spacing:4px;color:var(--grey4);margin-top:2px;text-transform:uppercase;}
+.back-arrow{font-size:0.6rem;letter-spacing:2px;color:var(--cyan);margin-top:4px;}
+
+.top-stats{display:flex;align-items:stretch;border-right:1px solid rgba(255,255,255,0.08);}
+.top-stat{padding:0 18px;display:flex;flex-direction:column;justify-content:center;border-right:1px solid rgba(255,255,255,0.06);min-width:80px;text-align:center;}
+.ts-val{font-family:'Space Mono';font-size:1.3rem;color:#fff;line-height:1;}
+.ts-lbl{font-family:'Josefin Sans';font-size:0.5rem;letter-spacing:3px;color:var(--grey4);text-transform:uppercase;margin-top:2px;}
+
+.top-right{display:flex;align-items:center;margin-left:auto;}
+.tr-item{padding:0 14px;height:100%;display:flex;flex-direction:column;justify-content:center;border-left:1px solid rgba(255,255,255,0.06);font-family:'Space Mono';font-size:0.58rem;color:var(--grey5);}
+.tr-item span{color:#fff;}
+.tr-item span.cyan{color:var(--cyan);}
+.tr-item span.green{color:var(--green);}
+.sys-status{display:flex;align-items:center;gap:8px;padding:0 18px;border-left:1px solid rgba(255,255,255,0.08);font-family:'Space Mono';font-size:0.6rem;color:var(--grey6);}
+.status-ring{width:9px;height:9px;border-radius:50%;border:2px solid var(--cyan);position:relative;}
+.status-ring::after{content:'';position:absolute;inset:1px;border-radius:50%;background:var(--cyan);animation:rp 1.5s ease-in-out infinite;}
+@keyframes rp{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(0);opacity:0;}}
+
+.hud-body{display:flex;align-items:stretch;pointer-events:none;}
+.panel-left{width:210px;background:rgba(0,0,0,0.90);border-right:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);display:flex;flex-direction:column;pointer-events:all;overflow-y:auto;}
+.panel-right{width:210px;margin-left:auto;background:rgba(0,0,0,0.90);border-left:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(8px);display:flex;flex-direction:column;pointer-events:all;overflow-y:auto;}
+
+.p-section{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.06);}
+.p-title{font-family:'Josefin Sans';font-size:0.52rem;letter-spacing:4px;color:var(--grey4);text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:6px;}
+.p-title::before{content:'';display:block;width:10px;height:1px;background:var(--grey4);}
+
+.prod-pill{background:rgba(0,229,255,0.06);border:1px solid rgba(0,229,255,0.2);padding:10px;margin-bottom:0;}
+.pp-id{font-family:'Space Mono';font-size:0.9rem;color:var(--cyan);letter-spacing:3px;}
+.pp-name{font-family:'Josefin Sans';font-size:0.75rem;letter-spacing:2px;color:#fff;text-transform:uppercase;margin-top:2px;}
+.pp-loc{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap;}
+.loc-badge{font-family:'Space Mono';font-size:0.55rem;padding:2px 8px;border:1px solid rgba(255,234,0,0.4);color:var(--yellow);letter-spacing:1px;}
+
+.kpi-row{display:flex;justify-content:space-between;align-items:baseline;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.04);}
+.kpi-row:last-child{border:none;}
+.kpi-name{font-family:'Josefin Sans';font-size:0.62rem;letter-spacing:1px;color:var(--grey5);}
+.kpi-num{font-family:'Space Mono';font-size:0.82rem;color:#fff;}
+
+.btn{width:100%;padding:8px 12px;margin-bottom:4px;font-family:'Space Mono';font-size:0.58rem;letter-spacing:2px;background:transparent;border:1px solid rgba(255,255,255,0.15);color:var(--grey6);cursor:pointer;text-transform:uppercase;transition:all 0.15s;display:flex;align-items:center;gap:8px;position:relative;overflow:hidden;}
+.btn:hover{border-color:#fff;color:#fff;}
+.btn.primary{border-color:var(--cyan);color:var(--cyan);}
+.btn.primary:hover{background:var(--cyan);color:#000;}
+.btn.active-btn{border-color:#fff;background:#fff;color:#000;}
+.btn:disabled{opacity:0.2;cursor:not-allowed;pointer-events:none;}
+.btn-icon{font-size:0.72rem;}
+
+.slider-wrap{padding:3px 0;}
+.slider-lbl{font-family:'Josefin Sans';font-size:0.55rem;letter-spacing:2px;color:var(--grey5);display:flex;justify-content:space-between;text-transform:uppercase;}
+input[type=range]{width:100%;-webkit-appearance:none;appearance:none;background:rgba(255,255,255,0.1);height:1px;margin-top:7px;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 6px rgba(255,255,255,0.4);}
+
+.algo-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-family:'Space Mono';font-size:0.56rem;}
+.algo-row:last-child{border:none;}
+.algo-row span:first-child{color:var(--grey4);}
+.algo-row span:last-child{color:#fff;}
+
+.bat-wrap{margin-top:8px;}
+.bat-lbl{font-family:'Josefin Sans';font-size:0.58rem;letter-spacing:2px;color:var(--grey5);display:flex;justify-content:space-between;}
+.bat-track{height:2px;background:rgba(255,255,255,0.1);margin-top:5px;}
+.bat-fill{height:100%;background:#fff;transition:width 0.8s ease;}
+
+.route-step{padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-family:'Space Mono';font-size:0.54rem;line-height:1.5;color:var(--grey5);display:flex;align-items:flex-start;gap:6px;transition:all 0.3s;}
+.route-step.active{color:var(--cyan);background:rgba(0,229,255,0.04);padding-left:4px;}
+.route-step.done{color:var(--grey3);text-decoration:line-through;}
+.route-step.detour{color:var(--orange);}
+.step-num{color:var(--grey3);min-width:14px;flex-shrink:0;}
+.step-label{flex:1;}
+.step-action{font-size:0.48rem;letter-spacing:1px;text-transform:uppercase;opacity:0.6;}
+
+.log-box{background:rgba(0,0,0,0.4);padding:8px 10px;font-family:'Space Mono';font-size:0.52rem;max-height:130px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;}
+.ll{opacity:0;animation:si 0.3s forwards;color:var(--grey5);}
+.ll.w{color:#fff;}.ll.c{color:var(--cyan);}.ll.g{color:var(--green);}.ll.e{color:var(--red);font-style:italic;}.ll.o{color:var(--orange);}
+@keyframes si{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+
+.iot-2col{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.iot-cell{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);padding:6px;}
+.ic-lbl{font-family:'Josefin Sans';font-size:0.5rem;letter-spacing:2px;color:var(--grey4);text-transform:uppercase;}
+.ic-val{font-family:'Space Mono';font-size:0.72rem;color:#fff;margin-top:1px;}
+
+.hud-bottom{border-top:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.92);backdrop-filter:blur(12px);padding:7px 20px;pointer-events:all;display:flex;align-items:center;justify-content:space-between;}
+.bottom-hint{font-family:'Josefin Sans';font-size:0.55rem;letter-spacing:3px;color:var(--grey4);text-transform:uppercase;}
+.bottom-strip{display:flex;gap:18px;}
+.bs-item{display:flex;align-items:center;gap:5px;font-family:'Space Mono';font-size:0.52rem;color:var(--grey4);}
+.bs-dot{width:4px;height:4px;border-radius:50%;background:#fff;}
+
+.notif{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:50;pointer-events:none;
+  font-family:'Space Mono';font-size:0.62rem;letter-spacing:3px;padding:8px 24px;
+  background:#fff;color:#000;text-transform:uppercase;opacity:0;transition:opacity 0.3s;
+  clip-path:polygon(8px 0%,100% 0%,calc(100% - 8px) 100%,0% 100%);}
+.notif.show{opacity:1;}
+.notif.cyan{background:var(--cyan);}
+.notif.green{background:var(--green);}
+.notif.orange{background:var(--orange);}
+
+.corner{position:fixed;z-index:6;pointer-events:none;width:18px;height:18px;}
+.corner::before,.corner::after{content:'';position:absolute;background:rgba(255,255,255,0.25);}
+.corner.tl{top:58px;left:215px;}.corner.tl::before{width:1px;height:100%;left:0;top:0;}.corner.tl::after{width:100%;height:1px;left:0;top:0;}
+.corner.tr{top:58px;right:215px;}.corner.tr::before{width:1px;height:100%;right:0;top:0;}.corner.tr::after{width:100%;height:1px;right:0;top:0;}
+.corner.bl{bottom:44px;left:215px;}.corner.bl::before{width:1px;height:100%;left:0;bottom:0;}.corner.bl::after{width:100%;height:1px;left:0;bottom:0;}
+.corner.br{bottom:44px;right:215px;}.corner.br::before{width:1px;height:100%;right:0;bottom:0;}.corner.br::after{width:100%;height:1px;right:0;bottom:0;}
+
+.cam-wheel{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:30;pointer-events:all;display:flex;flex-direction:column;align-items:center;gap:7px;}
+.cam-presets{display:flex;gap:4px;}
+.cam-preset{padding:3px 8px;background:rgba(0,0,0,0.8);border:1px solid rgba(255,255,255,0.15);font-family:'Space Mono';font-size:0.5rem;letter-spacing:1px;color:var(--grey5);cursor:pointer;transition:all 0.15s;text-transform:uppercase;}
+.cam-preset:hover,.cam-preset.active{border-color:#fff;color:#fff;}
+.cam-ring{width:90px;height:90px;border-radius:50%;border:1px solid rgba(255,255,255,0.15);position:relative;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);}
+.cam-ring-inner{position:absolute;inset:11px;border-radius:50%;border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;}
+.cam-center-btn{width:26px;height:26px;border-radius:50%;background:#fff;border:none;cursor:pointer;font-size:0.6rem;display:flex;align-items:center;justify-content:center;transition:all 0.2s;}
+.cam-center-btn:hover{background:var(--grey6);}
+.cam-dir-btn{position:absolute;width:20px;height:20px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:0.52rem;color:#fff;transition:all 0.15s;}
+.cam-dir-btn:hover{background:rgba(255,255,255,0.2);}
+.cam-dir-btn.top{top:3px;left:50%;transform:translateX(-50%);}
+.cam-dir-btn.bot{bottom:3px;left:50%;transform:translateX(-50%);}
+.cam-dir-btn.lft{left:3px;top:50%;transform:translateY(-50%);}
+.cam-dir-btn.rgt{right:3px;top:50%;transform:translateY(-50%);}
+
+::-webkit-scrollbar{width:2px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);}
+.zone-legend{display:flex;flex-direction:column;gap:4px;}
+.zl-item{display:flex;align-items:center;gap:8px;font-family:'Space Mono';font-size:0.56rem;}
+.zl-sq{width:8px;height:8px;flex-shrink:0;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="corner tl"></div><div class="corner tr"></div>
+<div class="corner bl"></div><div class="corner br"></div>
+<div class="notif" id="notif"></div>
+
+<div class="hud">
+  <div class="hud-top">
+    <div class="logo-block" onclick="window.location.href='/'">
+      <div class="logo-main">WAREBOT</div>
+      <div class="logo-sub">Simulation View // v6.1</div>
+      <div class="back-arrow">← Back to Scanner</div>
+    </div>
+    <div class="top-stats">
+      <div class="top-stat"><div class="ts-val" id="ts-del">0</div><div class="ts-lbl">Delivered</div></div>
+      <div class="top-stat"><div class="ts-val" id="ts-steps">0</div><div class="ts-lbl">Steps</div></div>
+      <div class="top-stat"><div class="ts-val" id="ts-dist">0</div><div class="ts-lbl">Distance</div></div>
+      <div class="top-stat"><div class="ts-val" id="ts-bat">100%</div><div class="ts-lbl">Battery</div></div>
+    </div>
+    <div class="top-right">
+      <div class="tr-item">STATE<br><span id="tr-state">IDLE</span></div>
+      <div class="tr-item">CARRYING<br><span id="tr-carry" class="cyan">—</span></div>
+      <div class="tr-item">TARGET<br><span id="tr-target" style="color:var(--gold)">—</span></div>
+      <div class="tr-item">TIME<br><span id="clock-val">00:00:00</span></div>
+      <div class="sys-status"><div class="status-ring"></div><span id="sys-s">READY</span></div>
+    </div>
+  </div>
+
+  <div class="hud-body">
+    <div class="panel-left">
+      <div class="p-section">
+        <div class="p-title">Product</div>
+        <div class="prod-pill" id="prod-pill">
+          <div class="pp-id" id="pp-id">—</div>
+          <div class="pp-name" id="pp-name">No product loaded</div>
+          <div class="pp-loc" id="pp-loc"></div>
+        </div>
+      </div>
+
+      <div class="p-section">
+        <div class="p-title">Controls</div>
+        <button class="btn primary" id="btn-start" onclick="startSim()"><span class="btn-icon">▶</span>START</button>
+        <button class="btn" id="btn-pause" onclick="pauseSim()" disabled><span class="btn-icon">⏸</span>PAUSE</button>
+        <button class="btn" onclick="resetSim()"><span class="btn-icon">↺</span>RESET</button>
+        <button class="btn" id="btn-obstacle" onclick="toggleObstacleMode()" style="margin-top:6px;border-color:rgba(255,23,68,0.5);color:var(--red);"><span class="btn-icon">🟥</span>ADD OBSTACLE</button>
+        <button class="btn" onclick="clearAllObstacles()" style="border-color:rgba(255,145,0,0.3);color:var(--orange);font-size:0.52rem;"><span class="btn-icon">✕</span>CLEAR OBSTACLES</button>
+        <button class="btn" onclick="window.location.href='/'" style="margin-top:6px;border-color:rgba(0,229,255,0.3);color:var(--cyan);font-size:0.52rem;"><span class="btn-icon">←</span>NEW SCAN</button>
+        <div class="slider-wrap" style="margin-top:8px">
+          <div class="slider-lbl"><span>Speed</span><span id="spd-v">5</span></div>
+          <input type="range" min="1" max="10" value="5" oninput="setSpd(this.value)">
+        </div>
+      </div>
+
+      <div class="p-section">
+        <div class="p-title">Metrics</div>
+        <div class="kpi-row"><span class="kpi-name">Delivered</span><span class="kpi-num" id="kp-del">0</span></div>
+        <div class="kpi-row"><span class="kpi-name">Steps</span><span class="kpi-num" id="kp-steps">0</span></div>
+        <div class="kpi-row"><span class="kpi-name">Distance</span><span class="kpi-num" id="kp-dist">0 u</span></div>
+        <div class="kpi-row"><span class="kpi-name">Route Steps</span><span class="kpi-num" id="kp-route">—</span></div>
+        <div class="kpi-row"><span class="kpi-name">Detours</span><span class="kpi-num" id="kp-detours">0</span></div>
+        <div class="bat-wrap">
+          <div class="bat-lbl"><span>BATTERY</span><span id="bat-pct">100%</span></div>
+          <div class="bat-track"><div class="bat-fill" id="bat-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div class="p-section">
+        <div class="p-title">Algorithm</div>
+        <div class="algo-row"><span>Type</span><span>A* SEARCH</span></div>
+        <div class="algo-row"><span>Heuristic</span><span>MANHATTAN</span></div>
+        <div class="algo-row"><span>Block</span><span id="a-block">—</span></div>
+        <div class="algo-row"><span>Row</span><span id="a-row">—</span></div>
+        <div class="algo-row"><span>Shelf</span><span id="a-shelf">—</span></div>
+        <div class="algo-row"><span>Est Dist</span><span id="a-dist">—</span></div>
+      </div>
+
+      <div class="p-section">
+        <div class="p-title">IoT Sensors</div>
+        <div class="iot-2col">
+          <div class="iot-cell"><div class="ic-lbl">Temp</div><div class="ic-val" id="iot-t">22.4°C</div></div>
+          <div class="iot-cell"><div class="ic-lbl">Humidity</div><div class="ic-val" id="iot-h">58%</div></div>
+          <div class="iot-cell"><div class="ic-lbl">Network</div><div class="ic-val" id="iot-n">12ms</div></div>
+          <div class="iot-cell"><div class="ic-lbl">Uptime</div><div class="ic-val" id="iot-u">0s</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-right">
+      <div class="p-section">
+        <div class="p-title">Navigation Route</div>
+        <div id="route-list" style="display:flex;flex-direction:column;">
+          <div style="font-family:'Space Mono';font-size:0.52rem;color:var(--grey4);">Loading route...</div>
+        </div>
+      </div>
+
+      <div class="p-section">
+        <div class="p-title">Robot Position</div>
+        <div class="algo-row"><span>World X</span><span id="r-wx">0.0</span></div>
+        <div class="algo-row"><span>World Z</span><span id="r-wz">0.0</span></div>
+        <div class="algo-row"><span>Heading</span><span id="r-hdg">N</span></div>
+        <div class="algo-row"><span>Phase</span><span id="r-phase">IDLE</span></div>
+        <div class="algo-row"><span>Speed</span><span id="r-spd">0</span></div>
+      </div>
+
+      <div class="p-section">
+        <div class="p-title">Block Zones</div>
+        <div class="zone-legend" id="zone-legend"></div>
+      </div>
+
+      <div class="p-section" style="flex:1;display:flex;flex-direction:column;">
+        <div class="p-title">System Log</div>
+        <div class="log-box" id="log-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="bottom-hint" id="bottom-hint">DRAG — Rotate · SCROLL — Zoom · RIGHT DRAG — Pan</div>
+    <div class="bottom-strip">
+      <div class="bs-item"><div class="bs-dot"></div>3D ENGINE</div>
+      <div class="bs-item"><div class="bs-dot"></div>A* ACTIVE</div>
+      <div class="bs-item"><div class="bs-dot" style="background:var(--orange)"></div>OBSTACLE AVOID</div>
+      <div class="bs-item"><div class="bs-dot"></div>WAREBOT v6.1</div>
+    </div>
+  </div>
+</div>
+
+<div class="cam-wheel">
+  <div class="cam-presets">
+    <div class="cam-preset active" id="cp-iso" onclick="setView('iso',this)">ISO</div>
+    <div class="cam-preset" id="cp-top" onclick="setView('top',this)">TOP</div>
+    <div class="cam-preset" id="cp-front" onclick="setView('front',this)">FRONT</div>
+    <div class="cam-preset" id="cp-follow" onclick="setView('follow',this)">FOLLOW</div>
+    <div class="cam-preset" id="cp-auto" onclick="setView('auto',this)">AUTO</div>
+  </div>
+  <div class="cam-ring">
+    <div class="cam-dir-btn top" onclick="rotateCam(0,-0.25)">↑</div>
+    <div class="cam-dir-btn bot" onclick="rotateCam(0,0.25)">↓</div>
+    <div class="cam-dir-btn lft" onclick="rotateCam(-0.25,0)">←</div>
+    <div class="cam-dir-btn rgt" onclick="rotateCam(0.25,0)">→</div>
+    <div class="cam-ring-inner">
+      <button class="cam-center-btn" onclick="setView('iso',document.getElementById('cp-iso'))">⊕</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════
+//   WAREBOT v6.1 — Simulation Page (+ Obstacle Avoidance)
+// ══════════════════════════════════════════════════════════
+
+const warebotData = JSON.parse(sessionStorage.getItem('warebot_data') || 'null');
+
+const demoData = {
+  product: { product_id: 'PRD-0042', product_name: 'Hydraulic Actuator', block: 'B3', row: 'R5', shelf: 'S2' },
+  block_num: 3, block_x: 12, block_z: 15,
+  total_distance: 34,
+  route: [
+    { x:0,  z:0,  label:'Start — Entry Platform',       action:'start'   },
+    { x:0,  z:6,  label:'Aisle approach B3',             action:'move'    },
+    { x:12, z:6,  label:'Turn into Block 3 aisle',       action:'move'    },
+    { x:12, z:15, label:'Reach Row 5 — B3/R5/S2',        action:'pickup', product:'Hydraulic Actuator' },
+    { x:12, z:6,  label:'Return via Block 3 aisle',      action:'move'    },
+    { x:0,  z:6,  label:'Main aisle — heading out',      action:'move'    },
+    { x:0,  z:0,  label:'Entry Platform — Deliver',      action:'deliver' }
+  ]
+};
+
+const activeData = warebotData || demoData;
+
+// ══════════════════════════════════════════════════════════
+//  WAREHOUSE LAYOUT
+// ══════════════════════════════════════════════════════════
+const BLK_W   = 4;
+const AISLE_W = 2;
+const ROW_D   = 3;
+const RACK_H  = 3.5;
+const BLOCKS  = 5;
+const ROWS    = 10;
+const SHELVES = 5;
+
+const BLOCK_AISLE_X = Array.from({length: BLOCKS}, (_, b) => b * (BLK_W + AISLE_W));
+const MAIN_AISLE_X  = 0;
+const MAIN_AISLE_Z  = 6;
+
+// ══════════════════════════════════════════════════════════
+//  OBSTACLE ZONES — rack bounding boxes for collision check
+//
+//  Each rack occupies X from [aisleX + AISLE_W/2] to [aisleX + AISLE_W/2 + BLK_W]
+//  and Z from MAIN_AISLE_Z to MAIN_AISLE_Z + ROWS*ROW_D.
+//  We store them as axis-aligned bounding boxes with a small margin.
+// ══════════════════════════════════════════════════════════
+const RACK_MARGIN = 0.3; // extra clearance around each rack
+
+const obstacleZones = [];
+for (let b = 0; b < BLOCKS; b++) {
+  const ax = BLOCK_AISLE_X[b];
+  obstacleZones.push({
+    xMin: ax + AISLE_W / 2 + RACK_MARGIN,
+    xMax: ax + AISLE_W / 2 + BLK_W - RACK_MARGIN,
+    zMin: MAIN_AISLE_Z + RACK_MARGIN,
+    zMax: MAIN_AISLE_Z + ROWS * ROW_D - RACK_MARGIN,
+    label: `Block ${b + 1} rack`
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  OBSTACLE AVOIDANCE HELPERS
+//
+//  collidesWithRack(x1,z1, x2,z2) — true if the line segment
+//  from (x1,z1) to (x2,z2) passes through any rack zone.
+//
+//  The check uses parametric line-vs-AABB intersection:
+//  for each axis, compute the t range where the ray is inside
+//  the slab, then intersect all ranges. If the overlapping t
+//  range lies within [0,1] the segment hits the box.
+// ══════════════════════════════════════════════════════════
+function collidesWithRack(x1, z1, x2, z2) {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+
+  for (const zone of obstacleZones) {
+    let tMin = 0, tMax = 1;
+
+    // X slab
+    if (Math.abs(dx) < 1e-9) {
+      // vertical segment — check if x is inside the slab
+      if (x1 < zone.xMin || x1 > zone.xMax) continue;
+    } else {
+      const t1x = (zone.xMin - x1) / dx;
+      const t2x = (zone.xMax - x1) / dx;
+      tMin = Math.max(tMin, Math.min(t1x, t2x));
+      tMax = Math.min(tMax, Math.max(t1x, t2x));
+      if (tMin > tMax) continue;
+    }
+
+    // Z slab
+    if (Math.abs(dz) < 1e-9) {
+      if (z1 < zone.zMin || z1 > zone.zMax) continue;
+    } else {
+      const t1z = (zone.zMin - z1) / dz;
+      const t2z = (zone.zMax - z1) / dz;
+      tMin = Math.max(tMin, Math.min(t1z, t2z));
+      tMax = Math.min(tMax, Math.max(t1z, t2z));
+      if (tMin > tMax) continue;
+    }
+
+    if (tMin <= tMax) return zone.label; // collision — return which rack
+  }
+  return null; // clear
+}
+
+/**
+ * addDetourIfNeeded(prev, next) — NEW FEATURE
+ *
+ * If the straight path from prev to next cuts through a rack,
+ * insert a safe detour waypoint:
+ *   • Go to the front aisle row (Z = MAIN_AISLE_Z) first at
+ *     the same X, then proceed to target X, then Z.
+ *   This keeps the robot on valid aisle corridors at all times.
+ *
+ * Returns an array of 0–2 intermediate waypoints to insert
+ * between prev and next.  Does NOT modify prev or next.
+ */
+function addDetourIfNeeded(prev, next) {
+  const hitLabel = collidesWithRack(prev.x, prev.z, next.x, next.z);
+  if (!hitLabel) return []; // no obstacle — no detour needed
+
+  const detours = [];
+
+  // Step 1: retreat to front aisle Z along current X (if needed)
+  if (Math.abs(prev.z - MAIN_AISLE_Z) > 0.5) {
+    detours.push({
+      x: prev.x,
+      z: MAIN_AISLE_Z,
+      label: `Detour: front aisle (avoid ${hitLabel})`,
+      action: 'detour'
+    });
+  }
+
+  // Step 2: move along front aisle to target X (if needed)
+  if (Math.abs(prev.x - next.x) > 0.5) {
+    detours.push({
+      x: next.x,
+      z: MAIN_AISLE_Z,
+      label: `Detour: align X${next.x} (avoid ${hitLabel})`,
+      action: 'detour'
+    });
+  }
+
+  return detours;
+}
+
+// ══════════════════════════════════════════════════════════
+//  AISLE SNAPPING (unchanged from v6.0)
+// ══════════════════════════════════════════════════════════
+function snapXToAisle(x) {
+  const validX = [MAIN_AISLE_X, ...BLOCK_AISLE_X];
+  return validX.reduce((best, ax) =>
+    Math.abs(ax - x) < Math.abs(best - x) ? ax : best
+  , validX[0]);
+}
+
+function snapZToRow(z) {
+  if (z === 0) return 0;
+  const rowZ = Math.round(z / ROW_D) * ROW_D;
+  return Math.max(0, rowZ);
+}
+
+function buildSafeRoute(rawRoute) {
+  if (!rawRoute || rawRoute.length === 0) return [];
+
+  const snapped = rawRoute.map(step => ({
+    ...step,
+    x: snapXToAisle(step.x),
+    z: snapZToRow(step.z)
+  }));
+
+  const safe = [];
+  for (let i = 0; i < snapped.length; i++) {
+    const step = snapped[i];
+    const prev = safe.length > 0 ? safe[safe.length - 1] : null;
+
+    if (!prev) { safe.push({ ...step }); continue; }
+
+    const dx = step.x - prev.x;
+    const dz = step.z - prev.z;
+
+    if (dx === 0 && dz === 0) {
+      if (step.action !== 'move') {
+        safe[safe.length - 1] = { ...safe[safe.length - 1], action: step.action, label: step.label, product: step.product };
+      }
+      continue;
+    }
+
+    const isSpecial = step.action === 'pickup' || step.action === 'deliver';
+
+    if (dx !== 0 && dz !== 0) {
+      if (isSpecial) {
+        const frontZ = MAIN_AISLE_Z;
+        if (prev.z !== frontZ) safe.push({ x: prev.x, z: frontZ, label: `Approach aisle Z${frontZ}`, action: 'move' });
+        if (prev.x !== step.x)  safe.push({ x: step.x, z: frontZ, label: `Enter block aisle X${step.x}`, action: 'move' });
+        safe.push({ ...step });
+      } else {
+        safe.push({ x: step.x, z: prev.z, label: `Move to aisle X${step.x}`, action: 'move' });
+        safe.push({ ...step });
+      }
+    } else {
+      safe.push({ ...step });
+    }
+  }
+
+  const deduped = [];
+  for (let i = 0; i < safe.length; i++) {
+    const s = safe[i];
+    const last = deduped[deduped.length - 1];
+    if (last && last.x === s.x && last.z === s.z) {
+      if (s.action !== 'move') deduped[deduped.length - 1] = { ...s };
+      continue;
+    }
+    deduped.push({ ...s });
+  }
+
+  return deduped;
+}
+
+// ══════════════════════════════════════════════════════════
+//  OBSTACLE-AWARE ROUTE PASS — NEW FEATURE
+//
+//  After buildSafeRoute(), scan every consecutive pair of
+//  waypoints for rack collisions and insert detour waypoints.
+//  This is a pure post-processing step that does NOT change
+//  any existing routing logic.
+// ══════════════════════════════════════════════════════════
+let detourCount = 0;
+
+function applyObstacleAvoidance(route) {
+  if (!route || route.length < 2) return route;
+
+  detourCount = 0;
+  const result = [route[0]];
+
+  for (let i = 1; i < route.length; i++) {
+    const prev = result[result.length - 1];
+    const next = route[i];
+
+    const detours = addDetourIfNeeded(prev, next);
+
+    if (detours.length > 0) {
+      detourCount += detours.length;
+      detours.forEach(d => result.push(d));
+    }
+
+    result.push(next);
+  }
+
+  return result;
+}
+
+// ── 3D OBSTACLE VISUALISATION — orange warning planes ──
+// Shows the robot's detour path in orange so it's visually clear
+let detourMeshes = [];
+
+function drawDetourPath(route) {
+  detourMeshes.forEach(m => scene.remove(m));
+  detourMeshes = [];
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xff9100, emissive: 0xff9100, emissiveIntensity: 0.9,
+    transparent: true, opacity: 0.55
+  });
+
+  for (let i = 0; i < route.length - 1; i++) {
+    if (route[i].action !== 'detour' && route[i+1].action !== 'detour') continue;
+    const a = route[i], b = route[i+1];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const len = Math.sqrt(dx*dx + dz*dz);
+    if (len < 0.01) continue;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, len), mat.clone());
+    m.position.set((a.x + b.x) / 2, 0.09, (a.z + b.z) / 2);
+    m.rotation.y = Math.atan2(dx, dz);
+    scene.add(m);
+    detourMeshes.push(m);
+  }
+
+  // Orange dots at detour waypoints
+  route.forEach(step => {
+    if (step.action !== 'detour') return;
+    const dot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.2, 0.2, 0.04, 16),
+      new THREE.MeshStandardMaterial({ color: 0xff9100, emissive: 0xff9100, emissiveIntensity: 2.0 })
+    );
+    dot.position.set(step.x, 0.10, step.z);
+    scene.add(dot);
+    detourMeshes.push(dot);
+  });
+}
+
+// ── RENDERER ──
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'), antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030d18);
+scene.fog = new THREE.FogExp2(0x030d18, 0.012);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 300);
+
+let camTheta=Math.PI*0.3, camPhi=Math.PI*0.28, camR=42;
+let camTarget=new THREE.Vector3(14,0,18);
+let isDrag=false, isRightDrag=false, prevMX=0, prevMY=0;
+let followMode=false, autoMode=false, autoAngle=0;
+
+function applyCamera() {
+  if (followMode && robotGroup) {
+    const rp = robotGroup.position;
+    camera.position.lerp(new THREE.Vector3(rp.x, rp.y+14, rp.z-12), 0.05);
+    camera.lookAt(rp.x, rp.y+1, rp.z); return;
+  }
+  if (autoMode) { autoAngle+=0.002; camTheta=autoAngle; camPhi=0.28+0.07*Math.sin(autoAngle*0.7); camR=40+4*Math.sin(autoAngle*0.5); }
+  camera.position.x=camTarget.x+camR*Math.sin(camPhi)*Math.sin(camTheta);
+  camera.position.y=camTarget.y+camR*Math.cos(camPhi);
+  camera.position.z=camTarget.z+camR*Math.sin(camPhi)*Math.cos(camTheta);
+  camera.lookAt(camTarget);
+}
+function rotateCam(dT,dP){ camTheta+=dT; camPhi=Math.max(0.08,Math.min(Math.PI/2.05,camPhi+dP)); autoMode=false; followMode=false; }
+function setView(v,el){
+  document.querySelectorAll('.cam-preset').forEach(p=>p.classList.remove('active')); el.classList.add('active');
+  followMode=false; autoMode=false;
+  if(v==='iso'){ camTheta=Math.PI*0.3; camPhi=Math.PI*0.28; camR=42; }
+  else if(v==='top'){ camTheta=0; camPhi=0.01; camR=55; }
+  else if(v==='front'){ camTheta=0; camPhi=Math.PI*0.35; camR=44; }
+  else if(v==='follow'){ followMode=true; }
+  else if(v==='auto'){ autoMode=true; autoAngle=camTheta; }
+}
+const canv=document.getElementById('c');
+canv.addEventListener('mousedown',e=>{isDrag=true;isRightDrag=e.button===2;prevMX=e.clientX;prevMY=e.clientY;autoMode=false;followMode=false;document.querySelectorAll('.cam-preset').forEach(p=>p.classList.remove('active'));});
+canv.addEventListener('contextmenu',e=>e.preventDefault());
+window.addEventListener('mousemove',e=>{if(!isDrag)return;const dx=e.clientX-prevMX,dy=e.clientY-prevMY;prevMX=e.clientX;prevMY=e.clientY;if(!isRightDrag){camTheta-=dx*0.006;camPhi=Math.max(0.08,Math.min(Math.PI/2.05,camPhi+dy*0.006));}else{camTarget.x-=Math.cos(camTheta)*dx*0.04;camTarget.z+=Math.sin(camTheta)*dx*0.04;camTarget.y+=dy*0.04;}});
+window.addEventListener('mouseup',()=>isDrag=false);
+window.addEventListener('wheel',e=>{camR=Math.max(5,Math.min(90,camR+e.deltaY*0.04));autoMode=false;});
+window.addEventListener('resize',()=>{renderer.setSize(window.innerWidth,window.innerHeight);camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();});
+
+// ── LIGHTS ──
+scene.add(new THREE.AmbientLight(0xffffff,0.15));
+const dirL=new THREE.DirectionalLight(0xffffff,0.9);
+dirL.position.set(20,40,20); dirL.castShadow=true;
+dirL.shadow.mapSize.width=2048; dirL.shadow.mapSize.height=2048; scene.add(dirL);
+const ptL1=new THREE.PointLight(0x0088ff,1.0,70); ptL1.position.set(5,12,5); scene.add(ptL1);
+const ptL2=new THREE.PointLight(0x00ffaa,0.7,70); ptL2.position.set(25,10,30); scene.add(ptL2);
+for(let i=0;i<3;i++){for(let j=0;j<4;j++){
+  const ceilL=new THREE.PointLight(0xfff5e0,0.3,20);
+  ceilL.position.set(i*15+2,8,j*12+4); scene.add(ceilL);
+  const fix=new THREE.Mesh(new THREE.BoxGeometry(1.5,0.08,0.3),new THREE.MeshStandardMaterial({color:0xfff5e0,emissive:0xfff5e0,emissiveIntensity:1.5}));
+  fix.position.set(i*15+2,7.95,j*12+4); scene.add(fix);
+}}
+
+const BLOCK_COLORS_HEX=[0xff1744,0x00e5ff,0x00e676,0xffea00,0xff9100];
+
+// ── Floor ──
+const floorMat=new THREE.MeshStandardMaterial({color:0x0a131e,roughness:0.90,metalness:0.05});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),floorMat);
+floor.rotation.x=-Math.PI/2; floor.position.y=-0.01; floor.receiveShadow=true; scene.add(floor);
+scene.add(new THREE.GridHelper(100,50,0x0d1520,0x090e14));
+scene.add(new THREE.GridHelper(100,10,0x122030,0x122030));
+
+// ── Aisle floor markers ──
+const mainAisleMat=new THREE.MeshStandardMaterial({color:0x00e5ff,emissive:0x00e5ff,emissiveIntensity:0.15,transparent:true,opacity:0.25});
+const mainAisle=new THREE.Mesh(new THREE.PlaneGeometry(AISLE_W,ROWS*ROW_D+6),mainAisleMat);
+mainAisle.rotation.x=-Math.PI/2; mainAisle.position.set(0,0.005,(ROWS*ROW_D+6)/2); scene.add(mainAisle);
+
+BLOCK_AISLE_X.forEach((ax,b)=>{
+  const col=BLOCK_COLORS_HEX[b%BLOCK_COLORS_HEX.length];
+  const mat=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.1,transparent:true,opacity:0.18});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(AISLE_W,ROWS*ROW_D),mat);
+  mesh.rotation.x=-Math.PI/2; mesh.position.set(ax,0.005,MAIN_AISLE_Z+(ROWS*ROW_D)/2); scene.add(mesh);
+});
+
+// ── Walls ──
+const wallMat=new THREE.MeshStandardMaterial({color:0x0a1825,roughness:0.95,metalness:0.02});
+const wallBack=new THREE.Mesh(new THREE.BoxGeometry(100,12,0.3),wallMat);
+wallBack.position.set(15,6,35); scene.add(wallBack);
+const wallLeft=new THREE.Mesh(new THREE.BoxGeometry(0.3,12,70),wallMat);
+wallLeft.position.set(-4,6,18); scene.add(wallLeft);
+const wallRight=new THREE.Mesh(new THREE.BoxGeometry(0.3,12,70),wallMat);
+wallRight.position.set(34,6,18); scene.add(wallRight);
+for(let i=0;i<6;i++){
+  const beam=new THREE.Mesh(new THREE.BoxGeometry(40,0.25,0.25),new THREE.MeshStandardMaterial({color:0x0c1a28,roughness:0.8,metalness:0.5}));
+  beam.position.set(15,8,i*6); scene.add(beam);
+}
+
+// ── Rack materials ──
+const matRackBack  =new THREE.MeshStandardMaterial({color:0x3b2412,roughness:0.80,metalness:0.15});
+const matRackBeam  =new THREE.MeshStandardMaterial({color:0x5c3317,roughness:0.70,metalness:0.35});
+const matShelfBoard=new THREE.MeshStandardMaterial({color:0x7a4a1e,roughness:0.85,metalness:0.05});
+const matVertSup   =new THREE.MeshStandardMaterial({color:0x8b4513,roughness:0.50,metalness:0.65});
+
+// ── Build racks ──
+for(let b=0;b<BLOCKS;b++){
+  const rackCentreX=BLOCK_AISLE_X[b]+AISLE_W/2+BLK_W/2;
+  const col=BLOCK_COLORS_HEX[b];
+  const gm=new THREE.Mesh(new THREE.BoxGeometry(BLK_W-0.2,0.02,0.4),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:0.8}));
+  gm.position.set(rackCentreX,0.01,1.5); scene.add(gm);
+
+  for(let r=0;r<ROWS;r++){
+    const bz=MAIN_AISLE_Z+r*ROW_D+ROW_D/2;
+    const rack=new THREE.Mesh(new THREE.BoxGeometry(BLK_W-0.15,RACK_H,0.12),matRackBack.clone());
+    rack.position.set(rackCentreX,RACK_H/2,bz); rack.castShadow=true; scene.add(rack);
+    for(let sh=0;sh<=SHELVES;sh++){
+      const sy=sh*(RACK_H/SHELVES);
+      const hBeam=new THREE.Mesh(new THREE.BoxGeometry(BLK_W-0.15,0.05,0.06),matRackBeam.clone());
+      hBeam.position.set(rackCentreX,sy+0.025,bz); scene.add(hBeam);
+    }
+    [-BLK_W/2+0.1,BLK_W/2-0.1].forEach(ox=>{
+      const sup=new THREE.Mesh(new THREE.BoxGeometry(0.09,RACK_H,0.09),matVertSup.clone());
+      sup.position.set(rackCentreX+ox,RACK_H/2,bz); scene.add(sup);
+    });
+    for(let s=0;s<SHELVES;s++){
+      const sy=0.3+s*(RACK_H/SHELVES);
+      const shelfBoard=new THREE.Mesh(new THREE.BoxGeometry(BLK_W-0.2,0.06,0.65),matShelfBoard.clone());
+      shelfBoard.position.set(rackCentreX,sy,bz); scene.add(shelfBoard);
+      const numBoxes=2+Math.floor(Math.random()*3);
+      for(let k=0;k<numBoxes;k++){
+        const bw=0.3+Math.random()*0.2,bh=0.2+Math.random()*0.2;
+        const brownShade=0x3a1a06+Math.floor(Math.random()*0x555555);
+        const box=new THREE.Mesh(new THREE.BoxGeometry(bw,bh,0.3),new THREE.MeshStandardMaterial({color:brownShade,roughness:0.8,metalness:0.05}));
+        box.position.set(rackCentreX+(Math.random()-0.5)*1.4,sy+bh/2+0.04,bz);
+        box.castShadow=true; scene.add(box);
+        if(Math.random()>0.4){
+          const bc=new THREE.Mesh(new THREE.BoxGeometry(bw*0.6,0.04,0.01),new THREE.MeshStandardMaterial({color:0xf5deb3,emissive:0xd2a679,emissiveIntensity:0.2}));
+          bc.position.set(rackCentreX+(Math.random()-0.5)*1.4,sy+bh/2+0.04,bz+0.16); scene.add(bc);
+        }
+      }
+      const strip=new THREE.Mesh(new THREE.BoxGeometry(BLK_W-0.15,0.05,0.12),new THREE.MeshStandardMaterial({color:0xc87941,emissive:0x7a3a10,emissiveIntensity:0.8,roughness:0.4}));
+      strip.position.set(rackCentreX,RACK_H+0.03,bz); scene.add(strip);
+    }
+  }
+}
+
+// ── Entry platform ──
+const entryPlatform=new THREE.Mesh(new THREE.BoxGeometry(3,0.08,3),new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,emissiveIntensity:0.4,transparent:true,opacity:0.8}));
+entryPlatform.position.set(0,0.04,0); scene.add(entryPlatform);
+const entryRing=new THREE.Mesh(new THREE.TorusGeometry(1.8,0.06,8,32),new THREE.MeshStandardMaterial({color:0x00e676,emissive:0x00e676,emissiveIntensity:0.8}));
+entryRing.rotation.x=Math.PI/2; entryRing.position.set(0,0.08,0); scene.add(entryRing);
+[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([cx,cz])=>{
+  const corner=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.22,0.12),new THREE.MeshStandardMaterial({color:0xffea00,emissive:0xffea00,emissiveIntensity:1.0}));
+  corner.position.set(cx*1.3,0.12,cz*1.3); scene.add(corner);
+});
+
+// ══════════════════════════════════════════════════════════
+// ── ROBOT ──
+// ══════════════════════════════════════════════════════════
+let robotGroup=new THREE.Group(); scene.add(robotGroup);
+
+const matRobBody  =new THREE.MeshStandardMaterial({color:0x8b0000,roughness:0.35,metalness:0.75});
+const matRobDark  =new THREE.MeshStandardMaterial({color:0x3a0000,roughness:0.5,metalness:0.6});
+const matRobMetal =new THREE.MeshStandardMaterial({color:0xb8860b,roughness:0.2,metalness:0.9});
+const matRobGold  =new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:1.2,roughness:0.2,metalness:0.4});
+const matRobOrange=new THREE.MeshStandardMaterial({color:0xff8c00,emissive:0xcc5500,emissiveIntensity:0.7,roughness:0.3});
+const matRobRubber=new THREE.MeshStandardMaterial({color:0x1a0000,roughness:0.95,metalness:0.05});
+const matRobScreen=new THREE.MeshStandardMaterial({color:0x1a0000,emissive:0x880000,emissiveIntensity:0.8,roughness:0.1});
+const matRobFork  =new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xaa8800,emissiveIntensity:0.5,roughness:0.4,metalness:0.5});
+
+// ── Obstacle-warning light (orange, turns bright when detouring) ──
+const matObstLight = new THREE.MeshStandardMaterial({color:0xff9100,emissive:0xff9100,emissiveIntensity:0.4,roughness:0.2});
+const obstLightMesh = new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8), matObstLight);
+obstLightMesh.position.set(0.3, 1.12, -0.45); // rear mast tip, orange
+const obstLight = new THREE.PointLight(0xff9100, 0, 5);
+obstLight.position.set(0.3, 1.0, -0.45);
+
+const chassis=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.42,1.5),matRobBody);
+chassis.position.set(0,0.42,0); chassis.castShadow=true; robotGroup.add(chassis);
+
+[-0.56,0.56].forEach(ox=>{
+  const side=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.36,1.45),matRobDark);
+  side.position.set(ox,0.42,0); robotGroup.add(side);
+  for(let i=-2;i<=2;i++){
+    const rib=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.04,0.04),matRobMetal);
+    rib.position.set(ox,0.42+i*0.06,0); robotGroup.add(rib);
+  }
+});
+const topPlate=new THREE.Mesh(new THREE.BoxGeometry(1.0,0.06,1.4),matRobMetal);
+topPlate.position.set(0,0.66,0); robotGroup.add(topPlate);
+const glowStripe=new THREE.Mesh(new THREE.BoxGeometry(1.12,0.04,1.52),new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:2.5,transparent:true,opacity:0.9}));
+glowStripe.position.set(0,0.2,0); robotGroup.add(glowStripe);
+[-0.56,0.56].forEach(ox=>{
+  const sg=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.03,1.48),new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:2.0}));
+  sg.position.set(ox,0.21,0); robotGroup.add(sg);
+});
+const frontScreen=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.22,0.04),matRobScreen);
+frontScreen.position.set(0,0.48,0.78); robotGroup.add(frontScreen);
+const screenBorder=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.24,0.03),matRobDark);
+screenBorder.position.set(0,0.48,0.77); robotGroup.add(screenBorder);
+[[-0.12,0],[0,0],[0.12,0]].forEach(([ox,oy])=>{
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(0.025,8,8),matRobGold);
+  dot.position.set(ox,0.5+oy,0.80); robotGroup.add(dot);
+});
+const ledPanel=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.06,0.03),matRobDark);
+ledPanel.position.set(0.22,0.38,0.78); robotGroup.add(ledPanel);
+[[-0.03,0],[0.03,0]].forEach(([ox])=>{
+  const led=new THREE.Mesh(new THREE.SphereGeometry(0.018,8,8),matRobGold);
+  led.position.set(0.22+ox,0.38,0.80); robotGroup.add(led);
+});
+const lidarBase=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,0.08,16),matRobDark);
+lidarBase.position.set(0.2,0.72,0.15); robotGroup.add(lidarBase);
+const lidarDome=new THREE.Mesh(new THREE.SphereGeometry(0.12,16,8,0,Math.PI*2,0,Math.PI/2),matRobMetal);
+lidarDome.position.set(0.2,0.72,0.15); robotGroup.add(lidarDome);
+const lidarRing=new THREE.Mesh(new THREE.TorusGeometry(0.1,0.015,8,24),matRobGold);
+lidarRing.position.set(0.2,0.74,0.15); robotGroup.add(lidarRing);
+const lidarLight=new THREE.Mesh(new THREE.SphereGeometry(0.025,8,8),new THREE.MeshStandardMaterial({color:0xff1744,emissive:0xff1744,emissiveIntensity:2.0}));
+lidarLight.position.set(0.2,0.82,0.15); robotGroup.add(lidarLight);
+
+const armGroup=new THREE.Group();
+armGroup.position.set(-0.15,0.72,0.15); robotGroup.add(armGroup);
+const armBase=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.12,0.12,12),matRobDark);
+armBase.position.set(0,0,0); armGroup.add(armBase);
+const upperArm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.72,0.08),matRobBody);
+upperArm.position.set(0,0.42,0); upperArm.rotation.z=-0.4; armGroup.add(upperArm);
+const elbowJoint=new THREE.Mesh(new THREE.SphereGeometry(0.09,12,12),matRobMetal);
+elbowJoint.position.set(-0.28,0.78,0); armGroup.add(elbowJoint);
+const foreArm=new THREE.Mesh(new THREE.BoxGeometry(0.065,0.58,0.065),matRobBody);
+foreArm.position.set(-0.42,1.05,0); foreArm.rotation.z=0.7; armGroup.add(foreArm);
+const wristJoint=new THREE.Mesh(new THREE.SphereGeometry(0.07,12,12),matRobMetal);
+wristJoint.position.set(-0.68,1.28,0); armGroup.add(wristJoint);
+const gripperBody=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.12,10),matRobDark);
+gripperBody.rotation.z=Math.PI/2; gripperBody.position.set(-0.82,1.28,0); armGroup.add(gripperBody);
+[[-0.05,0.05],[-0.05,-0.05]].forEach(([oy,oz])=>{
+  const finger=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.055,0.055),matRobOrange);
+  finger.position.set(-0.95,1.28+oy,oz); armGroup.add(finger);
+  const tip=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.035,0.035),new THREE.MeshStandardMaterial({color:0x1a0000,roughness:0.9}));
+  tip.position.set(-1.04,1.28+oy,oz); armGroup.add(tip);
+});
+const cable=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,0.68,8),new THREE.MeshStandardMaterial({color:0x1a0000,roughness:0.9}));
+cable.position.set(-0.05,0.44,0.05); cable.rotation.z=-0.4; armGroup.add(cable);
+
+const forkGroup=new THREE.Group();
+forkGroup.position.set(0,0.08,0.78); robotGroup.add(forkGroup);
+const forkCarriage=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.12,0.12),matRobFork);
+forkCarriage.position.set(0,0,0); forkGroup.add(forkCarriage);
+const forkL=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.05,1.1),matRobFork);
+forkL.position.set(-0.3,-0.04,0.56); forkGroup.add(forkL);
+const forkLTip=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.03,0.18),new THREE.MeshStandardMaterial({color:0xb8860b,roughness:0.4,metalness:0.6}));
+forkLTip.position.set(-0.3,-0.06,1.12); forkGroup.add(forkLTip);
+const forkR=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.05,1.1),matRobFork);
+forkR.position.set(0.3,-0.04,0.56); forkGroup.add(forkR);
+const forkRTip=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.03,0.18),new THREE.MeshStandardMaterial({color:0xb8860b,roughness:0.4,metalness:0.6}));
+forkRTip.position.set(0.3,-0.06,1.12); forkGroup.add(forkRTip);
+const forkMast=new THREE.Mesh(new THREE.BoxGeometry(0.06,0.55,0.06),matRobDark);
+forkMast.position.set(0,0.28,-0.04); forkGroup.add(forkMast);
+
+const wheelPositions=[[-0.6,0.18,0.55],[0.6,0.18,0.55],[-0.6,0.18,0.0],[0.6,0.18,0.0],[-0.6,0.18,-0.55],[0.6,0.18,-0.55]];
+const wheelMeshes=[];
+wheelPositions.forEach(([x,y,z])=>{
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.18,0.12,18),matRobRubber);
+  tire.rotation.z=Math.PI/2; tire.position.set(x,y,z); tire.castShadow=true; robotGroup.add(tire);
+  wheelMeshes.push(tire);
+  const rim=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.13,10),matRobMetal);
+  rim.rotation.z=Math.PI/2; rim.position.set(x,y,z); robotGroup.add(rim);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.14,8),matRobGold);
+  hub.rotation.z=Math.PI/2; hub.position.set(x,y,z); robotGroup.add(hub);
+  const arch=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.12,0.2),matRobDark);
+  arch.position.set(x<0?x+0.56:x-0.56,y+0.12,z); robotGroup.add(arch);
+});
+
+const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.025,0.35,8),matRobDark);
+mast.position.set(-0.3,0.88,-0.45); robotGroup.add(mast);
+const mastTip=new THREE.Mesh(new THREE.SphereGeometry(0.04,8,8),new THREE.MeshStandardMaterial({color:0xff1744,emissive:0xff1744,emissiveIntensity:2.0}));
+mastTip.position.set(-0.3,1.08,-0.45); robotGroup.add(mastTip);
+
+// Add obstacle-warning orange light to robot
+robotGroup.add(obstLightMesh);
+robotGroup.add(obstLight);
+
+const bumperFront=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.06,0.04),new THREE.MeshStandardMaterial({color:0xff1744,emissive:0xcc0000,emissiveIntensity:0.5,roughness:0.5}));
+bumperFront.position.set(0,0.16,0.78); robotGroup.add(bumperFront);
+const bumperRear=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.06,0.04),new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:0.6}));
+bumperRear.position.set(0,0.16,-0.78); robotGroup.add(bumperRear);
+const shadowDisk=new THREE.Mesh(new THREE.CircleGeometry(0.9,24),new THREE.MeshStandardMaterial({color:0x000000,transparent:true,opacity:0.5}));
+shadowDisk.rotation.x=-Math.PI/2; shadowDisk.position.y=0.001; robotGroup.add(shadowDisk);
+
+const robLight=new THREE.PointLight(0xffd700,3.0,6); robLight.position.set(0,0.2,0); robotGroup.add(robLight);
+const robBeam=new THREE.PointLight(0xff4400,1.5,4); robBeam.position.set(0,0.5,1.2); robotGroup.add(robBeam);
+
+const pkgMesh=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.55,0.55),new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:0.5}));
+pkgMesh.position.set(0,0.92,0.5); pkgMesh.visible=false; robotGroup.add(pkgMesh);
+
+robotGroup.position.set(0,0,0);
+robotGroup.scale.set(1.1,1.1,1.1);
+
+// ── TARGET HIGHLIGHT ──
+let targetHighlight=null;
+function showTargetHighlight(x,z,color=0x00e676){
+  if(targetHighlight){scene.remove(targetHighlight);targetHighlight=null;}
+  const mat=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:0.6,transparent:true,opacity:0.55});
+  targetHighlight=new THREE.Mesh(new THREE.BoxGeometry(AISLE_W,0.06,ROW_D),mat);
+  targetHighlight.position.set(x,0.05,z); scene.add(targetHighlight);
+}
+
+// ── PATH VISUALISATION ──
+let pathMeshes=[];
+function drawPath(route){
+  pathMeshes.forEach(m=>scene.remove(m)); pathMeshes=[];
+  const mat=new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:0.8,transparent:true,opacity:0.5});
+  for(let i=0;i<route.length-1;i++){
+    if(route[i].action==='detour'||route[i+1].action==='detour') continue; // detour path drawn separately
+    const a=route[i],b=route[i+1];
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.sqrt(dx*dx+dz*dz);
+    if(len<0.01) continue;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.04,len),mat.clone());
+    m.position.set((a.x+b.x)/2,0.07,(a.z+b.z)/2);
+    m.rotation.y=Math.atan2(dx,dz);
+    scene.add(m); pathMeshes.push(m);
+  }
+  route.forEach(step=>{
+    if(step.action==='detour') return;
+    const dot=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,0.04,16),new THREE.MeshStandardMaterial({color:0xffd700,emissive:0xffd700,emissiveIntensity:1.5}));
+    dot.position.set(step.x,0.08,step.z); scene.add(dot); pathMeshes.push(dot);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+//  SIMULATION STATE
+// ══════════════════════════════════════════════════════════
+let simRunning=false, simPaused=false, simSpeed=5;
+let currentRoute=[], routeStepIdx=0;
+let delivered=0, stepsCount=0, totalDist=0;
+let battery=100;
+let startTime=null, clockInt=null;
+const MOVE_BASE=0.04;
+let isDetourStep=false; // tracks if current step is a detour
+
+function setSpd(v){ simSpeed=parseInt(v); document.getElementById('spd-v').textContent=v; document.getElementById('r-spd').textContent=v; }
+
+function addLog(msg,cls=''){
+  const lb=document.getElementById('log-box');
+  const d=document.createElement('div'); d.className='ll '+(cls||'');
+  const ts=new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  d.textContent=`[${ts}] ${msg}`;
+  lb.appendChild(d); lb.scrollTop=lb.scrollHeight;
+  if(lb.children.length>100) lb.removeChild(lb.firstChild);
+}
+
+let nTO=null;
+function showNotif(msg,col=''){
+  const n=document.getElementById('notif');
+  n.textContent=msg; n.className='notif show'+(col?' '+col:'');
+  if(nTO) clearTimeout(nTO);
+  nTO=setTimeout(()=>n.className='notif',3000);
+}
+
+function startClock(){
+  startTime=Date.now();
+  clockInt=setInterval(()=>{
+    const s=Math.floor((Date.now()-startTime)/1000);
+    const h=String(Math.floor(s/3600)).padStart(2,'0');
+    const m=String(Math.floor((s%3600)/60)).padStart(2,'0');
+    document.getElementById('clock-val').textContent=`${h}:${m}:${String(s%60).padStart(2,'0')}`;
+    document.getElementById('iot-u').textContent=`${s}s`;
+  },1000);
+}
+
+function buildRouteList(route){
+  const el=document.getElementById('route-list'); el.innerHTML='';
+  const icons={start:'🏁',move:'➡️',pickup:'📦',deliver:'✅',detour:'⚠️'};
+  route.forEach((step,i)=>{
+    const d=document.createElement('div');
+    const isDetour=step.action==='detour';
+    d.className='route-step'+(isDetour?' detour':''); d.id='rs-'+i;
+    d.innerHTML=`<span class="step-num">${i+1}</span><span class="step-label">${step.label}<br><span class="step-action">${step.action}</span></span><span>${icons[step.action]||''}</span>`;
+    el.appendChild(d);
+  });
+}
+
+function updateRouteStep(idx){
+  document.querySelectorAll('.route-step').forEach((el,i)=>{
+    const isDetour=el.classList.contains('detour');
+    let cls='route-step'+(isDetour?' detour':'');
+    if(i<idx) cls+=' done';
+    else if(i===idx) cls+=' active';
+    el.className=cls;
+  });
+  const active=document.getElementById('rs-'+idx);
+  if(active) active.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+
+function buildZoneLegend(data){
+  const legend=document.getElementById('zone-legend'); legend.innerHTML='';
+  const totalBlocks=data.total_blocks||BLOCKS;
+  const colorCss=['#ff1744','#00e5ff','#00e676','#ffea00','#ff9100'];
+  const blockStr=(data.product.block||'').toString().replace(/[^0-9]/g,'');
+  const targetBlockNum=parseInt(blockStr)||data.block_num||1;
+  for(let i=1;i<=totalBlocks;i++){
+    const ci=(i-1)%colorCss.length;
+    const isTarget=(i===targetBlockNum);
+    const div=document.createElement('div'); div.className='zl-item';
+    div.innerHTML=`<div class="zl-sq" style="background:${colorCss[ci]};box-shadow:0 0 6px ${colorCss[ci]}"></div><span style="color:var(--grey5)">B${i}</span><span id="z-b${i}" style="margin-left:auto;font-family:'Space Mono';font-size:0.56rem;color:${isTarget?'var(--gold)':'var(--grey5)'}">${isTarget?'TARGET':'—'}</span>`;
+    legend.appendChild(div);
+  }
+}
+
+function initFromData(data){
+  const p=data.product;
+  document.getElementById('pp-id').textContent=p.product_id||'—';
+  document.getElementById('pp-name').textContent=p.product_name||'Unknown';
+  const locEl=document.getElementById('pp-loc'); locEl.innerHTML='';
+  if(p.block){const s=document.createElement('span');s.className='loc-badge';s.textContent=p.block;locEl.appendChild(s);}
+  if(p.row){const s=document.createElement('span');s.className='loc-badge';s.textContent=p.row;locEl.appendChild(s);}
+  if(p.shelf){const s=document.createElement('span');s.className='loc-badge';s.textContent=p.shelf;locEl.appendChild(s);}
+  document.getElementById('tr-target').textContent=[p.block,p.row,p.shelf].filter(Boolean).join('/')||'—';
+  document.getElementById('a-block').textContent=p.block||'—';
+  document.getElementById('a-row').textContent=p.row||'—';
+  document.getElementById('a-shelf').textContent=p.shelf||'—';
+  document.getElementById('a-dist').textContent=(data.total_distance||'?')+' u';
+
+  buildZoneLegend(data);
+
+  // ── Build safe route then apply obstacle avoidance ──
+  const rawRoute=data.route||[];
+  const aisleRoute=buildSafeRoute(rawRoute);
+  currentRoute=applyObstacleAvoidance(aisleRoute); // NEW: obstacle-aware pass
+
+  document.getElementById('kp-route').textContent=currentRoute.length+' steps';
+  document.getElementById('kp-detours').textContent=detourCount;
+
+  buildRouteList(currentRoute);
+  drawPath(currentRoute);
+  drawDetourPath(currentRoute); // NEW: draw detour path in orange
+
+  if(data.block_x!==undefined&&data.block_z!==undefined){
+    const safeX=snapXToAisle(data.block_x),safeZ=snapZToRow(data.block_z);
+    const blockStr2=(p.block||'').toString().replace(/[^0-9]/g,'');
+    const bNum=parseInt(blockStr2)||data.block_num||1;
+    const colorIdx=(bNum-1)%BLOCK_COLORS_HEX.length;
+    showTargetHighlight(safeX,safeZ,BLOCK_COLORS_HEX[colorIdx]);
+  }
+
+  document.getElementById('sys-s').textContent='ROUTE READY';
+  addLog(`Product: ${p.product_name} (${p.product_id})`,'c');
+  addLog(`Location: ${[p.block,p.row,p.shelf].filter(Boolean).join(' / ')}`,'c');
+  addLog(`Route: ${currentRoute.length} steps (${detourCount} detour${detourCount!==1?'s':''})`,'c');
+  if(detourCount>0) addLog(`⚠ Obstacle avoidance active — ${detourCount} detour(s) inserted`,'o');
+  addLog(`Est. distance: ${data.total_distance||'?'} units`);
+  showNotif(detourCount>0?`ROUTE LOADED — ${detourCount} DETOUR(S) ADDED`:'ROUTE LOADED — PRESS START', detourCount>0?'orange':'cyan');
+}
+
+// ── SIMULATION ──
+function startSim(){
+  if(!currentRoute||!currentRoute.length){showNotif('No route loaded');return;}
+  simRunning=true; simPaused=false; routeStepIdx=0;
+  robotGroup.position.set(0,0,0); robotGroup.rotation.y=0;
+  pkgMesh.visible=false;
+  document.getElementById('btn-start').disabled=true;
+  document.getElementById('btn-pause').disabled=false;
+  document.getElementById('tr-state').textContent='MOVING';
+  document.getElementById('sys-s').textContent='SIMULATION ACTIVE';
+  if(!startTime) startClock();
+  addLog('▶ Simulation started','w');
+  addLog(`Navigating to ${activeData.product.product_name}...`,'c');
+}
+
+function pauseSim(){
+  simPaused=!simPaused;
+  const pb=document.getElementById('btn-pause');
+  pb.innerHTML=(simPaused?'<span class="btn-icon">▶</span>RESUME':'<span class="btn-icon">⏸</span>PAUSE');
+  document.getElementById('tr-state').textContent=simPaused?'PAUSED':'MOVING';
+  addLog(simPaused?'⏸ Paused':'▶ Resumed');
+}
+
+function resetSim(){
+  simRunning=false; simPaused=false; routeStepIdx=0;
+  robotGroup.position.set(0,0,0); robotGroup.rotation.y=0;
+  pkgMesh.visible=false; stepsCount=0; totalDist=0; isDetourStep=false;
+  // Reset obstacle warning light
+  obstLight.intensity=0; matObstLight.emissiveIntensity=0.4;
+  document.getElementById('btn-start').disabled=false;
+  document.getElementById('btn-pause').disabled=true;
+  document.getElementById('btn-pause').innerHTML='<span class="btn-icon">⏸</span>PAUSE';
+  document.getElementById('tr-state').textContent='IDLE';
+  document.getElementById('tr-carry').textContent='—';
+  document.getElementById('sys-s').textContent='RESET';
+  document.getElementById('kp-steps').textContent='0';
+  document.getElementById('kp-dist').textContent='0 u';
+  document.getElementById('ts-steps').textContent='0';
+  document.getElementById('ts-dist').textContent='0';
+  document.getElementById('r-phase').textContent='IDLE';
+  if(clockInt){clearInterval(clockInt);clockInt=null;startTime=null;}
+  document.getElementById('clock-val').textContent='00:00:00';
+  updateRouteStep(-1);
+  addLog('↺ Reset');
+}
+
+function moveRobotToward(target){
+  const pos=robotGroup.position;
+  const dx=target.x-pos.x,dz=target.z-pos.z;
+  const dist=Math.sqrt(dx*dx+dz*dz);
+  const speed=MOVE_BASE*simSpeed;
+  if(dist<speed){pos.x=target.x;pos.z=target.z;return true;}
+  const nx=dx/dist,nz=dz/dist;
+  pos.x+=nx*speed; pos.z+=nz*speed;
+  totalDist+=speed;
+  const ta=Math.atan2(nx,nz);
+  const da=((ta-robotGroup.rotation.y+Math.PI)%(2*Math.PI))-Math.PI;
+  robotGroup.rotation.y+=da*0.12;
+  wheelMeshes.forEach(w=>{w.rotation.x+=speed*2.5;});
+  document.getElementById('r-wx').textContent=pos.x.toFixed(2);
+  document.getElementById('r-wz').textContent=pos.z.toFixed(2);
+  document.getElementById('r-hdg').textContent=getHeading(robotGroup.rotation.y);
+  stepsCount++;
+  if(stepsCount%10===0){
+    document.getElementById('kp-steps').textContent=stepsCount;
+    document.getElementById('ts-steps').textContent=stepsCount;
+    document.getElementById('kp-dist').textContent=totalDist.toFixed(1)+' u';
+    document.getElementById('ts-dist').textContent=totalDist.toFixed(0);
+  }
+  return false;
+}
+
+function getHeading(a){
+  const d=((a%(2*Math.PI))+2*Math.PI)%(2*Math.PI)*180/Math.PI;
+  if(d<22.5||d>=337.5) return 'N';
+  if(d<67.5) return 'NE'; if(d<112.5) return 'E'; if(d<157.5) return 'SE';
+  if(d<202.5) return 'S'; if(d<247.5) return 'SW'; if(d<292.5) return 'W'; return 'NW';
+}
+
+let frameCount=0;
+function animate(){
+  requestAnimationFrame(animate); frameCount++;
+  applyCamera();
+
+  lidarRing.rotation.y+=0.08;
+  lidarRing.material.emissiveIntensity=0.8+0.4*Math.sin(frameCount*0.15);
+  armGroup.rotation.x=0.04*Math.sin(frameCount*0.018);
+  armGroup.rotation.z=0.02*Math.sin(frameCount*0.022);
+
+  const glowInt=1.8+0.9*Math.sin(frameCount*0.07);
+  glowStripe.material.emissiveIntensity=glowInt;
+  robLight.intensity=2.5+1.0*Math.sin(frameCount*0.09);
+  robBeam.intensity=simRunning&&!simPaused?1.5+0.7*Math.sin(frameCount*0.13):0.3;
+  mastTip.material.emissiveIntensity=(frameCount%80<20)?3.0:0.3;
+  if(targetHighlight) targetHighlight.material.opacity=0.35+0.25*Math.sin(frameCount*0.07);
+
+  // Pulse all manual obstacle point lights
+  manualObstacleMeshes.forEach(m => {
+    if (m.isLight) m.intensity = 1.8 + 1.2 * Math.abs(Math.sin(frameCount * 0.12));
+  });
+
+  // ── Obstacle warning light animation ──
+  // Pulses orange when robot is on a detour step
+  if(isDetourStep){
+    const pulse=0.5+0.5*Math.abs(Math.sin(frameCount*0.18));
+    obstLight.intensity=3.0*pulse;
+    matObstLight.emissiveIntensity=1.5+1.0*pulse;
+  } else {
+    obstLight.intensity=0;
+    matObstLight.emissiveIntensity=0.4;
+  }
+
+  if(simRunning&&!simPaused&&currentRoute[routeStepIdx]){
+    const action=currentRoute[routeStepIdx].action;
+    const targetForkY=action==='pickup'?0.45:0.08;
+    forkGroup.position.y+=(targetForkY-forkGroup.position.y)*0.04;
+  }
+
+  if(simRunning&&!simPaused&&routeStepIdx<currentRoute.length){
+    const step=currentRoute[routeStepIdx];
+    updateRouteStep(routeStepIdx);
+    document.getElementById('r-phase').textContent=step.action.toUpperCase();
+    document.getElementById('sys-s').textContent=step.label.toUpperCase().substring(0,20);
+
+    // ── NEW: activate/deactivate obstacle warning when entering/leaving a detour step ──
+    const nowDetour=(step.action==='detour');
+    if(nowDetour!==isDetourStep){
+      isDetourStep=nowDetour;
+      if(nowDetour){
+        document.getElementById('tr-state').textContent='DETOURING ⚠';
+        addLog(`⚠ Obstacle detected — taking detour`,'o');
+        showNotif('OBSTACLE AVOIDED — DETOURING','orange');
+      } else if(simRunning){
+        document.getElementById('tr-state').textContent='MOVING';
+      }
+    }
+
+    const arrived=moveRobotToward({x:step.x,z:step.z});
+    if(arrived){
+      if(step.action==='pickup'){
+        pkgMesh.visible=true;
+        document.getElementById('tr-carry').textContent=step.product||activeData.product.product_name;
+        document.getElementById('tr-state').textContent='CARRYING';
+        addLog(`📦 Picked up: ${step.product||activeData.product.product_name}`,'c');
+        showNotif('PACKAGE PICKED UP','cyan');
+      }
+      if(step.action==='deliver'){
+        pkgMesh.visible=false;
+        delivered++;
+        document.getElementById('ts-del').textContent=delivered;
+        document.getElementById('kp-del').textContent=delivered;
+        document.getElementById('tr-carry').textContent='—';
+        document.getElementById('tr-state').textContent='DELIVERED ✓';
+        document.getElementById('sys-s').textContent='DELIVERY COMPLETE';
+        battery=Math.max(0,battery-Math.floor(Math.random()*5+4));
+        document.getElementById('ts-bat').textContent=battery+'%';
+        document.getElementById('bat-pct').textContent=battery+'%';
+        document.getElementById('bat-fill').style.width=battery+'%';
+        simRunning=false; isDetourStep=false;
+        document.getElementById('btn-start').disabled=false;
+        document.getElementById('btn-pause').disabled=true;
+        addLog(`✅ Delivered: ${activeData.product.product_name}`,'g');
+        showNotif('DELIVERY COMPLETE!','green');
+        updateRouteStep(currentRoute.length);
+      }
+      routeStepIdx++;
+    }
+  }
+
+  renderer.render(scene,camera);
+}
+
+setInterval(()=>{
+  document.getElementById('iot-t').textContent=(22+Math.random()*2).toFixed(1)+'°C';
+  document.getElementById('iot-h').textContent=Math.floor(56+Math.random()*6)+'%';
+  document.getElementById('iot-n').textContent=Math.floor(8+Math.random()*10)+'ms';
+},3000);
+
+// ══════════════════════════════════════════════════════════
+//  MANUAL OBSTACLE PLACEMENT — NEW FEATURE
+//
+//  Click "ADD OBSTACLE" → enter placement mode.
+//  Click on the 3D floor → a red box appears at that aisle
+//  position. It is registered as an obstacle zone so the
+//  robot will automatically detour around it on next START.
+//  "CLEAR OBSTACLES" removes all manually placed obstacles.
+// ══════════════════════════════════════════════════════════
+
+let obstacleMode = false;               // placement mode on/off
+const manualObstacleMeshes = [];        // THREE.Mesh refs for visual red boxes
+const manualObstacleZones  = [];        // {xMin,xMax,zMin,zMax,label} for collision
+
+// Raycaster + invisible floor plane for mouse→world picking
+const raycaster = new THREE.Raycaster();
+const pickPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
+);
+pickPlane.rotation.x = -Math.PI / 2;
+pickPlane.position.y  = 0.05;
+scene.add(pickPlane);
+
+// Material for all manually placed obstacles (glowing red box)
+const matObstBlock = new THREE.MeshStandardMaterial({
+  color: 0xff1744, emissive: 0xff1744, emissiveIntensity: 0.8,
+  roughness: 0.4, metalness: 0.2, transparent: true, opacity: 0.88
+});
+const matObstFrame = new THREE.MeshStandardMaterial({
+  color: 0xff6090, emissive: 0xff1744, emissiveIntensity: 1.2,
+  roughness: 0.2, transparent: true, opacity: 0.6
+});
+
+function toggleObstacleMode() {
+  obstacleMode = !obstacleMode;
+  const btn = document.getElementById('btn-obstacle');
+  if (obstacleMode) {
+    btn.style.background  = 'var(--red)';
+    btn.style.color       = '#000';
+    btn.style.borderColor = 'var(--red)';
+    btn.innerHTML = '<span class="btn-icon">🟥</span>PLACING... (CLICK FLOOR)';
+    document.body.classList.add('obstacle-mode');
+    document.getElementById('bottom-hint').textContent = '🟥 CLICK ON AISLE FLOOR TO DROP OBSTACLE — click button again to cancel';
+    showNotif('OBSTACLE MODE ON — CLICK FLOOR TO PLACE', 'orange');
+    addLog('🟥 Obstacle placement mode ON','o');
+  } else {
+    btn.style.background  = '';
+    btn.style.color       = 'var(--red)';
+    btn.style.borderColor = 'rgba(255,23,68,0.5)';
+    btn.innerHTML = '<span class="btn-icon">🟥</span>ADD OBSTACLE';
+    document.body.classList.remove('obstacle-mode');
+    document.getElementById('bottom-hint').textContent = 'DRAG — Rotate · SCROLL — Zoom · RIGHT DRAG — Pan';
+    addLog('Obstacle placement mode OFF');
+  }
+}
+
+function clearAllObstacles() {
+  manualObstacleMeshes.forEach(m => scene.remove(m));
+  manualObstacleMeshes.length = 0;
+  manualObstacleZones.length  = 0;
+  // Re-run route without manual obstacles
+  recomputeRoute();
+  addLog('✕ All manual obstacles cleared','o');
+  showNotif('OBSTACLES CLEARED');
+  document.getElementById('kp-detours').textContent = detourCount;
+}
+
+function placeObstacleAt(worldX, worldZ) {
+  // Snap to nearest aisle centre so the box sits visually on the path
+  const ax = snapXToAisle(worldX);
+  const az = snapZToRow(worldZ);
+
+  // Don't allow placing at entry platform
+  if (ax === 0 && az === 0) {
+    showNotif('CANNOT PLACE AT ENTRY PLATFORM');
+    return;
+  }
+  // Don't place where robot currently is while sim is running
+  if (simRunning) {
+    showNotif('STOP / RESET BEFORE PLACING OBSTACLES');
+    return;
+  }
+
+  const W = 1.4, H = 1.8, D = 1.4; // red box size
+
+  // Main red solid box
+  const box = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), matObstBlock.clone());
+  box.position.set(ax, H / 2, az);
+  box.castShadow = true;
+  scene.add(box);
+
+  // Thin bright frame on top for visibility
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.08, D + 0.06), matObstFrame.clone());
+  frame.position.set(ax, H + 0.04, az);
+  scene.add(frame);
+
+  // Danger stripes on the floor beneath it
+  const stripe = new THREE.Mesh(
+    new THREE.PlaneGeometry(W + 0.2, D + 0.2),
+    new THREE.MeshStandardMaterial({ color: 0xff1744, emissive: 0xff1744, emissiveIntensity: 0.5, transparent: true, opacity: 0.35 })
+  );
+  stripe.rotation.x = -Math.PI / 2;
+  stripe.position.set(ax, 0.02, az);
+  scene.add(stripe);
+
+  // Small pulsing point light to make it obvious
+  const redPL = new THREE.PointLight(0xff1744, 2.5, 8);
+  redPL.position.set(ax, H, az);
+  scene.add(redPL);
+
+  manualObstacleMeshes.push(box, frame, stripe, redPL);
+
+  // Register as a collision zone (slightly smaller than the visual so snapped aisles trigger it)
+  const zone = {
+    xMin: ax - W / 2 + 0.1,
+    xMax: ax + W / 2 - 0.1,
+    zMin: az - D / 2 + 0.1,
+    zMax: az + D / 2 - 0.1,
+    label: `Manual obstacle @ (${ax},${az})`
+  };
+  manualObstacleZones.push(zone);
+  obstacleZones.push(zone); // add to global collision list used by collidesWithRack()
+
+  addLog(`🟥 Obstacle placed at aisle (${ax}, ${az})`,'o');
+  showNotif(`OBSTACLE PLACED — ROBOT WILL DETOUR`, 'orange');
+
+  // Auto-recompute route with new obstacle
+  recomputeRoute();
+  document.getElementById('kp-detours').textContent = detourCount;
+}
+
+// Recompute the route using the current obstacleZones (which may include manual ones)
+function recomputeRoute() {
+  const rawRoute = activeData.route || [];
+  const aisleRoute = buildSafeRoute(rawRoute);
+  currentRoute = applyObstacleAvoidance(aisleRoute);
+  buildRouteList(currentRoute);
+  drawPath(currentRoute);
+  drawDetourPath(currentRoute);
+  document.getElementById('kp-route').textContent   = currentRoute.length + ' steps';
+  document.getElementById('kp-detours').textContent = detourCount;
+  if (detourCount > 0) addLog(`↻ Route updated — ${detourCount} detour(s) active`,'o');
+}
+
+// Canvas click handler — only fires in obstacle mode
+canv.addEventListener('click', e => {
+  if (!obstacleMode) return;
+  // Prevent triggering during drag
+  if (Math.abs(e.clientX - prevMX) > 5 || Math.abs(e.clientY - prevMY) > 5) return;
+
+  const rect   = canv.getBoundingClientRect();
+  const mouseV = new THREE.Vector2(
+    ((e.clientX - rect.left)  / rect.width)  * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  raycaster.setFromCamera(mouseV, camera);
+  const hits = raycaster.intersectObject(pickPlane);
+  if (hits.length > 0) {
+    const pt = hits[0].point;
+    placeObstacleAt(pt.x, pt.z);
+  }
+});
+
+// ── END OBSTACLE PLACEMENT FEATURE ──
+
+initFromData(activeData);
+animate();
+</script>
+</body>
+</html>
